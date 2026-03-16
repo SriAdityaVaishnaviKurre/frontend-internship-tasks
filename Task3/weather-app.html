@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Skyglass – Weather Forecast</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --glass: rgba(255,255,255,0.08);
+      --glass-border: rgba(255,255,255,0.18);
+      --glass-strong: rgba(255,255,255,0.14);
+      --text: #f0f4ff;
+      --text-muted: rgba(240,244,255,0.55);
+      --accent: #7df9e0;
+      --radius: 24px;
+      --shadow: 0 8px 48px rgba(0,0,0,0.35);
+    }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      background: #0a0e1a;
+      color: var(--text);
+      overflow-x: hidden;
+      transition: background 1.2s ease;
+    }
+    body.dark-mode { background: #050810; }
+
+    #bg {
+      position: fixed; inset: 0; z-index: 0;
+      background: linear-gradient(135deg, #0d1b3e 0%, #1a0a2e 40%, #0a1628 100%);
+      transition: background 2s ease;
+    }
+    body.dark-mode #bg { background: linear-gradient(135deg, #050810 0%, #0d0518 50%, #050a14 100%); }
+    body.dark-mode { --glass: rgba(0,0,0,0.25); --glass-border: rgba(255,255,255,0.1); --glass-strong: rgba(0,0,0,0.35); }
+
+    #bg::before, #bg::after {
+      content: ''; position: absolute; border-radius: 50%;
+      filter: blur(80px); opacity: 0.45;
+      animation: drift 14s ease-in-out infinite alternate;
+    }
+    #bg::before { width:600px;height:600px; background:radial-gradient(circle,#1e5fff 0%,transparent 70%); top:-150px;left:-100px; }
+    #bg::after  { width:500px;height:500px; background:radial-gradient(circle,#7b2fff 0%,transparent 70%); bottom:-100px;right:-80px; animation-delay:-7s; }
+    @keyframes drift { 0%{transform:translate(0,0) scale(1)} 100%{transform:translate(60px,40px) scale(1.1)} }
+
+    #bg.sunny::before  { background:radial-gradient(circle,#ff8c00 0%,transparent 70%); }
+    #bg.sunny::after   { background:radial-gradient(circle,#ffd700 0%,transparent 70%); }
+    #bg.rainy::before  { background:radial-gradient(circle,#1565c0 0%,transparent 70%); }
+    #bg.rainy::after   { background:radial-gradient(circle,#0d47a1 0%,transparent 70%); }
+    #bg.cloudy::before { background:radial-gradient(circle,#546e7a 0%,transparent 70%); }
+    #bg.cloudy::after  { background:radial-gradient(circle,#37474f 0%,transparent 70%); }
+    #bg.snow::before   { background:radial-gradient(circle,#90caf9 0%,transparent 70%); }
+    #bg.snow::after    { background:radial-gradient(circle,#b3e5fc 0%,transparent 70%); }
+    #bg.thunder::before{ background:radial-gradient(circle,#4a148c 0%,transparent 70%); }
+    #bg.thunder::after { background:radial-gradient(circle,#1a237e 0%,transparent 70%); }
+
+    #particles { position:fixed;inset:0;z-index:0;pointer-events:none; }
+    .particle { position:absolute;border-radius:50%;background:rgba(255,255,255,.4);animation:fall linear infinite; }
+    @keyframes fall { 0%{transform:translateY(-20px) translateX(0);opacity:0} 10%{opacity:1} 90%{opacity:.6} 100%{transform:translateY(110vh) translateX(30px);opacity:0} }
+
+    .app { position:relative;z-index:1;min-height:100vh;padding:32px 16px 64px;display:flex;flex-direction:column;align-items:center; }
+
+    header { width:100%;max-width:900px;display:flex;align-items:center;justify-content:space-between;margin-bottom:40px; }
+    .logo { font-family:'Syne',sans-serif;font-weight:800;font-size:clamp(1.6rem,4vw,2.2rem);letter-spacing:-1px;background:linear-gradient(120deg,#fff 30%,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+    .logo span { -webkit-text-fill-color:var(--accent); }
+    .header-actions { display:flex;gap:10px;align-items:center; }
+
+    .icon-btn { width:42px;height:42px;border-radius:50%;background:var(--glass);border:1px solid var(--glass-border);color:var(--text);font-size:1.2rem;cursor:pointer;display:grid;place-items:center;transition:background .2s,transform .15s;backdrop-filter:blur(10px); }
+    .icon-btn:hover { background:var(--glass-strong);transform:scale(1.08); }
+
+    .search-wrap { width:100%;max-width:620px;margin-bottom:28px; }
+    .search-inner { display:flex;background:var(--glass);border:1.5px solid var(--glass-border);border-radius:50px;backdrop-filter:blur(20px);overflow:hidden;transition:border-color .25s,box-shadow .25s;box-shadow:var(--shadow); }
+    .search-inner:focus-within { border-color:var(--accent);box-shadow:0 0 0 3px rgba(125,249,224,.15),var(--shadow); }
+    .search-inner input { flex:1;background:transparent;border:none;outline:none;padding:16px 24px;font-family:'DM Sans',sans-serif;font-size:1.05rem;color:var(--text); }
+    .search-inner input::placeholder { color:var(--text-muted); }
+    .search-inner button { padding:12px 24px;margin:6px;border-radius:40px;background:linear-gradient(135deg,var(--accent) 0%,#4ddbb8 100%);border:none;color:#0a1628;font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;cursor:pointer;transition:opacity .2s,transform .15s;white-space:nowrap; }
+    .search-inner button:hover { opacity:.88;transform:scale(1.03); }
+
+    .unit-toggle { display:flex;background:var(--glass);border:1px solid var(--glass-border);border-radius:50px;overflow:hidden;backdrop-filter:blur(12px);margin-bottom:32px; }
+    .unit-toggle button { padding:8px 20px;background:transparent;border:none;color:var(--text-muted);font-family:'Syne',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s;border-radius:50px; }
+    .unit-toggle button.active { background:var(--accent);color:#0a1628; }
+
+    .grid { width:100%;max-width:900px;display:flex;flex-direction:column;gap:20px; }
+
+    .glass-card { background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius);backdrop-filter:blur(24px);box-shadow:var(--shadow);padding:28px 32px;animation:slideUp .5s cubic-bezier(.22,.68,0,1.2) both; }
+    @keyframes slideUp { from{opacity:0;transform:translateY(30px) scale(.97)} to{opacity:1;transform:none} }
+    .glass-card:nth-child(2){animation-delay:.1s}
+    .glass-card:nth-child(3){animation-delay:.2s}
+    .glass-card:nth-child(4){animation-delay:.3s}
+
+    .main-card { display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:24px; }
+    .main-left { display:flex;flex-direction:column;gap:6px; }
+    .city-name { font-family:'Syne',sans-serif;font-size:clamp(1.8rem,5vw,3rem);font-weight:800;line-height:1;letter-spacing:-1px; }
+    .country { font-size:.95rem;color:var(--text-muted);font-weight:300;margin-top:2px; }
+    .condition-label { font-size:1.05rem;color:var(--accent);font-weight:500;margin-top:8px;text-transform:capitalize; }
+    .feels-like { font-size:.85rem;color:var(--text-muted);margin-top:4px; }
+    .search-time { font-size:.8rem;color:var(--text-muted);margin-top:6px;display:flex;align-items:center;gap:5px; }
+    .search-time::before { content:'🕐';font-size:.85rem; }
+    .main-right { display:flex;align-items:center;gap:16px; }
+    .weather-icon { font-size:clamp(4rem,12vw,7rem);line-height:1;filter:drop-shadow(0 4px 24px rgba(0,0,0,.3));animation:bob 3s ease-in-out infinite; }
+    @keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+    .temp-display { font-family:'Syne',sans-serif;font-size:clamp(4rem,12vw,7rem);font-weight:800;line-height:1;letter-spacing:-4px;background:linear-gradient(160deg,#fff 40%,var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent; }
+    .temp-unit { font-size:2rem;letter-spacing:0; }
+
+    .stats-row { display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px; }
+    .stat-item { background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:4px; }
+    .stat-icon { font-size:1.4rem; }
+    .stat-label { font-size:.75rem;color:var(--text-muted);font-weight:500;text-transform:uppercase;letter-spacing:.06em;margin-top:2px; }
+    .stat-value { font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:700; }
+
+    .forecast-title { font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:20px; }
+    .forecast-row { display:grid;grid-template-columns:repeat(5,1fr);gap:12px; }
+    .forecast-day { background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:16px;padding:14px 10px;text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center;transition:transform .2s,background .2s; }
+    .forecast-day:hover { transform:translateY(-4px);background:rgba(255,255,255,.15); }
+    .forecast-day .day-name { font-family:'Syne',sans-serif;font-size:.8rem;font-weight:700;color:var(--text-muted); }
+    .forecast-day .day-icon { font-size:1.8rem; }
+    .forecast-day .day-high { font-family:'Syne',sans-serif;font-size:1.05rem;font-weight:700; }
+    .forecast-day .day-low  { font-size:.8rem;color:var(--text-muted); }
+
+    #error-msg { display:none;background:rgba(255,80,80,.12);border:1px solid rgba(255,80,80,.35);border-radius:16px;padding:16px 24px;color:#ff8888;font-size:.95rem;text-align:center;width:100%;max-width:620px;animation:slideUp .3s ease; }
+    #loading { display:none;flex-direction:column;align-items:center;gap:16px;padding:48px 0; }
+    .spinner { width:52px;height:52px;border:3px solid var(--glass-border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .loading-text { color:var(--text-muted);font-size:.9rem;letter-spacing:.08em;text-transform:uppercase; }
+    #weather-data { width:100%;max-width:900px;display:none; }
+
+    .ai-badge { display:inline-flex;align-items:center;gap:6px;background:linear-gradient(135deg,rgba(125,249,224,.15),rgba(77,91,255,.15));border:1px solid rgba(125,249,224,.3);border-radius:50px;padding:4px 12px;font-size:.75rem;font-weight:600;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:.08em; }
+    .ai-summary { font-size:1rem;line-height:1.7;color:var(--text-muted);font-style:italic; }
+
+    @media(max-width:600px){
+      .main-card{flex-direction:column-reverse;align-items:flex-start}
+      .forecast-row{gap:6px}
+      .forecast-day{padding:10px 4px}
+      .forecast-day .day-name{font-size:.7rem}
+      .forecast-day .day-high{font-size:.9rem}
+      .glass-card{padding:20px 18px}
+    }
+  </style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="particles"></div>
+
+<div class="app">
+  <header>
+    <div class="logo">Sky<span>glass</span></div>
+    <div class="header-actions">
+      <button class="icon-btn" id="loc-icon-btn" title="Use my location">📍</button>
+      <button class="icon-btn" id="dark-toggle" title="Toggle dark mode">🌙</button>
+    </div>
+  </header>
+
+  <div class="search-wrap">
+    <div class="search-inner">
+      <input type="text" id="city-input" placeholder="Search any city… e.g. Hyderabad" autocomplete="off"/>
+      <button id="search-btn">Search</button>
+    </div>
+  </div>
+
+  <div class="unit-toggle">
+    <button id="btn-c" class="active">°C</button>
+    <button id="btn-f">°F</button>
+  </div>
+
+  <div id="error-msg">🌧 City not found. Please check the spelling and try again.</div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <div class="loading-text">Fetching weather…</div>
+  </div>
+
+  <div id="weather-data">
+    <div class="grid">
+      <div class="glass-card main-card">
+        <div class="main-left">
+          <div class="city-name" id="city-display">—</div>
+          <div class="country" id="country-display">—</div>
+          <div class="condition-label" id="condition-display">—</div>
+          <div class="feels-like" id="feels-display">—</div>
+          <div class="search-time" id="search-time">—</div>
+        </div>
+        <div class="main-right">
+          <div class="weather-icon" id="weather-icon">☀️</div>
+          <div class="temp-display"><span id="temp-val">—</span><span class="temp-unit" id="temp-unit-sym">°C</span></div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="stats-row">
+          <div class="stat-item"><div class="stat-icon">💧</div><div class="stat-label">Humidity</div><div class="stat-value" id="humidity-val">—</div></div>
+          <div class="stat-item"><div class="stat-icon">🌬️</div><div class="stat-label">Wind Speed</div><div class="stat-value" id="wind-val">—</div></div>
+          <div class="stat-item"><div class="stat-icon">👁️</div><div class="stat-label">Visibility</div><div class="stat-value" id="vis-val">—</div></div>
+          <div class="stat-item"><div class="stat-icon">🌡️</div><div class="stat-label">Pressure</div><div class="stat-value" id="pressure-val">—</div></div>
+          <div class="stat-item"><div class="stat-icon">🌅</div><div class="stat-label">Sunrise</div><div class="stat-value" id="sunrise-val">—</div></div>
+          <div class="stat-item"><div class="stat-icon">🌇</div><div class="stat-label">Sunset</div><div class="stat-value" id="sunset-val">—</div></div>
+        </div>
+      </div>
+
+      <div class="glass-card">
+        <div class="ai-badge">✨ AI Weather Insight</div>
+        <div class="ai-summary" id="ai-summary">Generating weather insight…</div>
+      </div>
+
+      <div class="glass-card">
+        <div class="forecast-title">5-Day Forecast</div>
+        <div class="forecast-row" id="forecast-row"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const OW_API_KEY = 'demo'; // Replace with your OpenWeatherMap API key
+let useCelsius = true;
+let currentWeatherData = null;
+let currentForecastData = null;
+
+function createParticles(type) {
+  const c = document.getElementById('particles');
+  c.innerHTML = '';
+  if (type === 'rainy' || type === 'snow') {
+    for (let i = 0; i < (type==='rainy'?60:40); i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const sz = type==='snow'?Math.random()*4+2:Math.random()*2+1;
+      p.style.cssText=`width:${sz}px;height:${type==='rainy'?sz*6:sz}px;left:${Math.random()*100}%;animation-duration:${Math.random()*2+1.5}s;animation-delay:${Math.random()*3}s;opacity:${Math.random()*.6+.2};background:${type==='snow'?'rgba(255,255,255,.8)':'rgba(120,180,255,.5)'};`;
+      c.appendChild(p);
+    }
+  }
+}
+
+function getWeatherMeta(id) {
+  if(id>=200&&id<300)return{icon:'⛈️',theme:'thunder'};
+  if(id>=300&&id<400)return{icon:'🌦️',theme:'rainy'};
+  if(id>=500&&id<600)return{icon:'🌧️',theme:'rainy'};
+  if(id>=600&&id<700)return{icon:'❄️',theme:'snow'};
+  if(id>=700&&id<800)return{icon:'🌫️',theme:'cloudy'};
+  if(id===800)return{icon:'☀️',theme:'sunny'};
+  if(id===801)return{icon:'🌤️',theme:'cloudy'};
+  if(id>=802)return{icon:'☁️',theme:'cloudy'};
+  return{icon:'🌡️',theme:'default'};
+}
+
+function setTheme(theme) {
+  document.getElementById('bg').className = theme;
+  createParticles(theme);
+}
+
+function kelvinTo(k) { return useCelsius ? (k-273.15).toFixed(1) : ((k-273.15)*9/5+32).toFixed(1); }
+function unitSym() { return useCelsius ? '°C' : '°F'; }
+function formatTime(unix, tz) {
+  return new Date((unix+tz+new Date().getTimezoneOffset()*60)*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+}
+function dayName(unix) {
+  return new Date(unix*1000).toLocaleDateString([],{weekday:'short'});
+}
+
+function renderWeather(data) {
+  const meta = getWeatherMeta(data.weather[0].id);
+  document.getElementById('city-display').textContent = data.name;
+  document.getElementById('country-display').textContent = data.sys.country + ' · ' + new Date().toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});
+  document.getElementById('condition-display').textContent = data.weather[0].description;
+  document.getElementById('feels-display').textContent = `Feels like ${kelvinTo(data.main.feels_like)}${unitSym()}`;
+  document.getElementById('weather-icon').textContent = meta.icon;
+  document.getElementById('temp-val').textContent = kelvinTo(data.main.temp);
+  document.getElementById('temp-unit-sym').textContent = unitSym();
+  document.getElementById('humidity-val').textContent = data.main.humidity + '%';
+  document.getElementById('wind-val').textContent = (data.wind.speed*3.6).toFixed(1)+' km/h';
+  document.getElementById('vis-val').textContent = data.visibility?(data.visibility/1000).toFixed(1)+' km':'N/A';
+  document.getElementById('pressure-val').textContent = data.main.pressure+' hPa';
+  document.getElementById('sunrise-val').textContent = formatTime(data.sys.sunrise, data.timezone);
+  document.getElementById('sunset-val').textContent = formatTime(data.sys.sunset, data.timezone);
+  const now = new Date();
+  document.getElementById('search-time').textContent = `Last updated: ${now.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:'numeric'})} at ${now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+  setTheme(meta.theme);
+}
+
+function renderForecast(data) {
+  const days = {};
+  data.list.forEach(item => {
+    const key = new Date(item.dt*1000).toDateString();
+    const h = new Date(item.dt*1000).getHours();
+    if (!days[key] || Math.abs(h-12) < Math.abs(new Date(days[key].dt*1000).getHours()-12)) days[key] = item;
+  });
+  const entries = Object.values(days).slice(0,5);
+  document.getElementById('forecast-row').innerHTML = entries.map(e => {
+    const meta = getWeatherMeta(e.weather[0].id);
+    return `<div class="forecast-day">
+      <div class="day-name">${dayName(e.dt)}</div>
+      <div class="day-icon">${meta.icon}</div>
+      <div class="day-high">${kelvinTo(e.main.temp_max)}${unitSym()}</div>
+      <div class="day-low">${kelvinTo(e.main.temp_min)}${unitSym()}</div>
+    </div>`;
+  }).join('');
+}
+
+async function fetchAISummary(cityName, condition, tempC, humidity, wind) {
+  const el = document.getElementById('ai-summary');
+  el.textContent = 'Generating weather insight…';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: `Give a vivid, friendly 2-sentence weather summary for ${cityName}: ${condition}, ${tempC.toFixed(1)}°C, humidity ${humidity}%, wind ${wind.toFixed(1)} km/h. Speak warmly like a personal weather companion. No markdown, plain text only.` }]
+      })
+    });
+    const data = await res.json();
+    el.textContent = data.content?.[0]?.text || `Currently ${condition} in ${cityName}. Have a great day!`;
+  } catch {
+    el.textContent = `Currently ${condition} in ${cityName}. Stay prepared for the day ahead!`;
+  }
+}
+
+function mockData(city) {
+  const now = Math.floor(Date.now()/1000);
+  const cm = {
+    'hyderabad':{name:'Hyderabad',country:'IN',temp:305.15,cond:'Partly Cloudy',id:802,feels:307,hum:58,wind:4.2,vis:8000,press:1008},
+    'london':{name:'London',country:'GB',temp:284.15,cond:'Overcast Clouds',id:804,feels:282,hum:78,wind:6.1,vis:9000,press:1012},
+    'new york':{name:'New York',country:'US',temp:295.15,cond:'Clear Sky',id:800,feels:296,hum:55,wind:3.5,vis:10000,press:1015},
+    'tokyo':{name:'Tokyo',country:'JP',temp:288.15,cond:'Light Rain',id:500,feels:287,hum:82,wind:5.0,vis:7000,press:1010},
+    'paris':{name:'Paris',country:'FR',temp:286.15,cond:'Scattered Clouds',id:803,feels:285,hum:70,wind:4.8,vis:9500,press:1011},
+    'mumbai':{name:'Mumbai',country:'IN',temp:302.15,cond:'Humid and Hazy',id:721,feels:308,hum:85,wind:3.0,vis:5000,press:1006},
+    'dubai':{name:'Dubai',country:'AE',temp:315.15,cond:'Clear Sky',id:800,feels:319,hum:40,wind:5.5,vis:10000,press:1004},
+  };
+  const d = cm[city.toLowerCase()] || {name:city.charAt(0).toUpperCase()+city.slice(1),country:'??',temp:295,cond:'Clear Sky',id:800,feels:294,hum:60,wind:3.5,vis:10000,press:1013};
+  const current = {
+    name:d.name,visibility:d.vis,timezone:19800,
+    sys:{country:d.country,sunrise:now-7200,sunset:now+21600},
+    weather:[{id:d.id,description:d.cond}],
+    main:{temp:d.temp,feels_like:d.feels,humidity:d.hum,pressure:d.press,temp_min:d.temp-3,temp_max:d.temp+2},
+    wind:{speed:d.wind}
+  };
+  const fids=[800,801,500,802,800];
+  const fds=['Clear','Partly Cloudy','Light Rain','Cloudy','Sunny'];
+  const forecast={list:fids.map((fid,i)=>({dt:now+(i+1)*86400,weather:[{id:fid,description:fds[i]}],main:{temp:d.temp+(Math.random()*4-2),temp_min:d.temp-4+i,temp_max:d.temp+3-i,feels_like:d.feels}}))};
+  return{current,forecast};
+}
+
+async function fetchWeather(query) {
+  showLoading(true); hideError();
+  document.getElementById('weather-data').style.display = 'none';
+
+  if (OW_API_KEY === 'demo') {
+    await new Promise(r=>setTimeout(r,900));
+    const mock = mockData(query);
+    currentWeatherData = mock.current; currentForecastData = mock.forecast;
+    renderWeather(mock.current); renderForecast(mock.forecast);
+    showLoading(false);
+    document.getElementById('weather-data').style.display = 'block';
+    fetchAISummary(mock.current.name, mock.current.weather[0].description, mock.current.main.temp-273.15, mock.current.main.humidity, mock.current.wind.speed*3.6);
+    return;
+  }
+
+  try {
+    const [curr, fore] = await Promise.all([
+      fetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(query)}&appid=${OW_API_KEY}`).then(r=>r.json()),
+      fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(query)}&appid=${OW_API_KEY}`).then(r=>r.json())
+    ]);
+    if (curr.cod==='404'||curr.cod===401) throw new Error();
+    currentWeatherData=curr; currentForecastData=fore;
+    renderWeather(curr); renderForecast(fore);
+    showLoading(false);
+    document.getElementById('weather-data').style.display='block';
+    fetchAISummary(curr.name,curr.weather[0].description,curr.main.temp-273.15,curr.main.humidity,curr.wind.speed*3.6);
+  } catch { showLoading(false); showError(); }
+}
+
+function showLoading(v) { document.getElementById('loading').style.display=v?'flex':'none'; }
+function showError() { document.getElementById('error-msg').style.display='block'; }
+function hideError() { document.getElementById('error-msg').style.display='none'; }
+
+document.getElementById('search-btn').addEventListener('click',()=>{ const v=document.getElementById('city-input').value.trim(); if(v)fetchWeather(v); });
+document.getElementById('city-input').addEventListener('keydown',e=>{ if(e.key==='Enter'){ const v=e.target.value.trim(); if(v)fetchWeather(v); } });
+document.getElementById('dark-toggle').addEventListener('click',()=>{ document.body.classList.toggle('dark-mode'); document.getElementById('dark-toggle').textContent=document.body.classList.contains('dark-mode')?'☀️':'🌙'; });
+document.getElementById('loc-icon-btn').addEventListener('click',()=>{
+  if(navigator.geolocation) navigator.geolocation.getCurrentPosition(p=>{
+    if(OW_API_KEY==='demo'){fetchWeather('Hyderabad');return;}
+    showLoading(true);hideError();document.getElementById('weather-data').style.display='none';
+    Promise.all([
+      fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${p.coords.latitude}&lon=${p.coords.longitude}&appid=${OW_API_KEY}`).then(r=>r.json()),
+      fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${p.coords.latitude}&lon=${p.coords.longitude}&appid=${OW_API_KEY}`).then(r=>r.json())
+    ]).then(([curr,fore])=>{ currentWeatherData=curr;currentForecastData=fore;renderWeather(curr);renderForecast(fore);showLoading(false);document.getElementById('weather-data').style.display='block';fetchAISummary(curr.name,curr.weather[0].description,curr.main.temp-273.15,curr.main.humidity,curr.wind.speed*3.6); }).catch(()=>{showLoading(false);showError();});
+  },()=>showError());
+});
+document.getElementById('btn-c').addEventListener('click',()=>{ useCelsius=true;document.getElementById('btn-c').classList.add('active');document.getElementById('btn-f').classList.remove('active');if(currentWeatherData){renderWeather(currentWeatherData);renderForecast(currentForecastData);} });
+document.getElementById('btn-f').addEventListener('click',()=>{ useCelsius=false;document.getElementById('btn-f').classList.add('active');document.getElementById('btn-c').classList.remove('active');if(currentWeatherData){renderWeather(currentWeatherData);renderForecast(currentForecastData);} });
+
+fetchWeather('Hyderabad');
+</script>
+</body>
+</html>
